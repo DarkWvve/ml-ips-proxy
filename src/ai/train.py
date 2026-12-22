@@ -8,6 +8,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, classification_report
 from skl2onnx import convert_sklearn
 from skl2onnx.common.data_types import FloatTensorType
+from sklearn.model_selection import GridSearchCV
 
 from features import extract_features
 from features import FEATURE_NAMES
@@ -60,30 +61,40 @@ def main():
 
     print("\n----------TRAINING----------")
 
-    clf = RandomForestClassifier(
-        n_estimators=100,
-        random_state=42,
-        class_weight="balanced",
-        max_depth=25,
-        n_jobs=-1,
-    )
-    clf.fit(X_train, y_train)
+    param_grid = {
+        "max_depth": [10,20,25],
+        "n_estimators": [100,200,300],
+        "min_samples_leaf": [1, 3, 5],
+    }
 
-    y_pred = clf.predict(X_test)
+    gs = GridSearchCV(
+        RandomForestClassifier(class_weight="balanced", random_state=42, n_jobs=1),
+        param_grid,
+        scoring="f1",
+        cv=3,
+        n_jobs=-1,
+        verbose=1,
+    )
+
+    gs.fit(X_train, y_train)
+    print(gs.best_params_, gs.best_score_)
+
+    best = gs.best_estimator_
+    y_pred = best.predict(X_test)
     print(f"Accuracy: {accuracy_score(y_test, y_pred):.4f}")
     print("\nReport by class:")
     print(classification_report(y_test, y_pred, digits=4))
 
-    importances = clf.feature_importances_
+    importances = best.feature_importances_
     order = np.argsort(importances)[::-1]
     print("\nTop 10 important signs:")
     for i in order[:10]:
         print(f"  {FEATURE_NAMES[i]:20s} {importances[i]:.4f}")
 
     print("\n--------export ONNX---------")
-    onnx_model = convert_sklearn(clf,
+    onnx_model = convert_sklearn(best,
                                  initial_types=[("float_input", FloatTensorType([None, N_FEATURES]))],
-                                 options={id(clf) : {"zipmap" : False}})
+                                 options={id(best) : {"zipmap" : False}})
 
     with open(MODEL_PATH, "wb") as f:
         f.write(onnx_model.SerializeToString())

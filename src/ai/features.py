@@ -1,5 +1,7 @@
 import math
 from collections import Counter
+from urllib.parse import unquote
+
 
 FEATURE_NAMES = [
     "len_url", "len_body",
@@ -10,7 +12,10 @@ FEATURE_NAMES = [
     "has_sql_keyword", "count_dash_dash", "count_comment", "count_at_at", "count_char_exec"
 ]
 
-SQL_KEYWORDS = ["select", "union", "or", "and", "drop", "insert", "delete"]
+SQL_KEYWORDS = [
+    "select", "union", "or", "and", "drop", "insert", "delete",
+    "sleep", "benchmark", "information_schema", "exec", "char(",
+]
 
 
 def _entropy(s: str):
@@ -30,8 +35,8 @@ def _count_ld(s: str):
     return letters, digits
 
 def extract_features(url: str, body: str) -> list[float]:
-    url  = url  or ""
-    body = body or ""
+    url  = unquote(url  or "")
+    body = unquote(body or "")
 
     combined_text = (url + " " + body).lower()
 
@@ -64,13 +69,3 @@ def extract_features(url: str, body: str) -> list[float]:
 
     ]
     return features
-
-
-
-if __name__ == "__main__":
-    test_url = "http://localhost:8080/api/users?id=1' OR '1'='1"
-    test_body = "username=admin&password=' OR 1=1 --"
-    vec = extract_features(test_url, test_body)
-    print(f"Признаков: {len(vec)}")
-    print(f"Вектор: {vec}")
-
